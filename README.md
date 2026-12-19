@@ -70,22 +70,32 @@ erDiagram
 ## (c) Daftar Fitur & Tangkapan Layar
 
 1. **Menu Utama (`main.py`)** — Navigasi berulang (`while True`) untuk mengakses seluruh modul dan opsi keluar (`0`).
+
+
    ![Menu Utama](screenshots/01_menu_utama.png)
 
 2. **Kelola Platform Game (`src/platform_menu.py`)** — CRUD lengkap tabel `platform` dengan validasi input, penanganan `UNIQUE`, dan proteksi `ON DELETE RESTRICT`.
+
+
    ![Menu Platform](screenshots/02_menu_platform.png)
 
 3. **Kelola Koleksi Game & Cari Judul (`src/game_menu.py`)** — CRUD lengkap tabel `game` serta pencarian cepat berdasarkan potongan judul (`LIKE ?`).
+
+
    ![Menu Game & Pencarian](screenshots/03_menu_game.png)
 
 4. **Kelola Log Bermain (`src/log_menu.py`)** — CRUD lengkap tabel `log_bermain` dengan validasi format tanggal (`YYYY-MM-DD`) dan durasi (`> 0` menit).
-   ![Menu Log Bermain](screenshots/04_menu_log.png)
+
+
+    ![Menu Log Bermain](screenshots/04_menu_log.png)
 
 5. **Laporan & Statistik (`src/report_menu.py`)** — Menampilkan 3 laporan analitik dalam tabel `rich`:
    - Daftar Game, Platform, dan Total Waktu Bermain (`INNER JOIN` + `LEFT JOIN` + `GROUP BY`)
    - Leaderboard Jam Bermain & Rata-rata Durasi per Game (`SUM`, `AVG`, `COUNT`)
    - Statistik Jumlah Game & Waktu Bermain per Platform (`COUNT(DISTINCT ...)`, `SUM`, `AVG`)
-   ![Menu Laporan](screenshots/05_menu_laporan.png)
+
+
+    ![Menu Laporan](screenshots/05_menu_laporan.png)
 
 ---
 
