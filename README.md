@@ -6,7 +6,7 @@ Proyek Capstone gabungan mata kuliah **Dasar-Dasar Pemrograman** dan **Konsep Ba
 
 ## (a) Deskripsi Aplikasi & Studi Kasus
 
-Banyak gamer memiliki koleksi game yang tersebar di berbagai platform (PC Steam, PlayStation 5, Nintendo Switch, Android, dan lainnya), sehingga sering kesulitan melacak game mana yang masih berstatus *Backlog*, sedang dimainkan (*Playing*), sudah tamat (*Completed*), maupun mencatat total durasi bermain (*playtime*).
+Banyak gamer memiliki koleksi game yang tersebar di berbagai platform (PC Steam, PlayStation 5, Nintendo Switch, Android, dan lainnya), sehingga sering kesulitan melacak game mana yang masih berstatus akan dimainkan (*Backlog*), sedang dimainkan (*Playing*), sudah tamat (*Completed*), berhenti dimainkan (*Dropped*) maupun mencatat total durasi bermain (*playtime*).
 
 **Aplikasi Tracking Game (PlayLog TUI)** hadir sebagai solusi manajemen koleksi game dan pencatatan sesi bermain berbasis terminal. Pengguna dapat:
 - Mengelola daftar platform/konsol game.
