@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import sys
 
 # Agar file bisa dijalankan langsung lewat terminal (python src/game_menu.py)
@@ -16,22 +17,22 @@ from src.utils import (
     fetch_one_dict,
     format_status,
     input_angka_valid,
+    input_rating_valid,
     input_teks_wajib,
 )
 
 console = Console()
 
 PILIHAN_STATUS = {
-    "1": "Belum Dimainkan",
-    "2": "Sedang Dimainkan",
-    "3": "Selesai",
-    "4": "Wishlist",
-    "5": "Dropped",
+    "1": "Backlog",
+    "2": "Playing",
+    "3": "Completed",
+    "4": "Dropped",
 }
 
 
 def _pilih_status(default_status: str | None = None) -> str:
-    """Memilih status game menggunakan validasi if/elif/else."""
+    """Memilih status game sesuai CHECK constraint di 01_schema.sql."""
     console.print("\n[bold cyan]Pilih Status Game:[/bold cyan]")
     for kode, label in PILIHAN_STATUS.items():
         console.print(f"  {kode}. {label}")
@@ -47,7 +48,7 @@ def _pilih_status(default_status: str | None = None) -> str:
         elif pilihan in PILIHAN_STATUS:
             return PILIHAN_STATUS[pilihan]
         else:
-            console.print("[bold red]Pilihan tidak valid! Masukkan angka 1-5.[/bold red]")
+            console.print("[bold red]Pilihan tidak valid! Masukkan angka 1-4.[/bold red]")
 
 
 def _pilih_platform_id(default_id: int | None = None) -> int:
@@ -71,14 +72,16 @@ def _pilih_platform_id(default_id: int | None = None) -> int:
                 console.print("[bold red]ID Platform harus berupa angka![/bold red]")
                 continue
 
-            platform_id = int(teks)
-            # Parameterized query (?) untuk memastikan ID platform ada di database
-            cursor.execute("SELECT id FROM platform WHERE id = ?", (platform_id,))
+            id_platform = int(teks)
+            cursor.execute(
+                "SELECT id_platform FROM platform WHERE id_platform = ?",
+                (id_platform,),
+            )
             if cursor.fetchone() is not None:
-                return platform_id
+                return id_platform
             else:
                 console.print(
-                    f"[bold red]Platform dengan ID {platform_id} tidak ditemukan![/bold red]"
+                    f"[bold red]Platform dengan ID {id_platform} tidak ditemukan![/bold red]"
                 )
     finally:
         conn.close()
@@ -97,34 +100,37 @@ def _cetak_tabel_game(daftar_game: list[dict], judul_tabel: str = "Daftar Koleks
     table.add_column("Platform", style="blue")
     table.add_column("Tahun", justify="center", width=7)
     table.add_column("Status", justify="center")
+    table.add_column("Rating", justify="center", width=7)
 
     for game in daftar_game:
         tahun = str(game.get("tahun_rilis") or "-")
-        platform = game.get("nama_platform") or f"ID #{game.get('platform_id')}"
+        platform = game.get("nama_platform") or f"ID #{game.get('id_platform')}"
+        rating = f"{game['rating']:.1f}" if game.get("rating") is not None else "-"
         table.add_row(
-            str(game["id"]),
+            str(game["id_game"]),
             game["judul"],
             game.get("genre") or "-",
             platform,
             tahun,
-            format_status(game.get("status") or "Belum Dimainkan"),
+            format_status(game.get("status") or "Backlog"),
+            rating,
         )
 
     console.print(table)
 
 
 def tampilkan_game() -> None:
-    """[Fungsi Wajib 1] Menampilkan semua game beserta nama platform-nya."""
+    """Menampilkan semua game beserta nama platform-nya."""
     conn = get_connection()
     cursor = conn.cursor()
     try:
         cursor.execute(
             """
-            SELECT g.id, g.judul, g.genre, g.platform_id, g.tahun_rilis, g.status,
-                   p.nama AS nama_platform
+            SELECT g.id_game, g.judul, g.genre, g.id_platform, g.tahun_rilis,
+                   g.status, g.rating, p.nama_platform
             FROM game g
-            LEFT JOIN platform p ON g.platform_id = p.id
-            ORDER BY g.id ASC
+            LEFT JOIN platform p ON g.id_platform = p.id_platform
+            ORDER BY g.id_game ASC
             """
         )
         daftar_game = fetch_all_dict(cursor)
@@ -134,7 +140,7 @@ def tampilkan_game() -> None:
 
 
 def cari_game_judul() -> None:
-    """[Fungsi Wajib 2] Mencari game berdasarkan judul dengan LIKE ?."""
+    """Mencari game berdasarkan judul dengan LIKE ?."""
     console.print(Panel.fit("[bold cyan]Cari Game Berdasarkan Judul[/bold cyan]"))
     kata_kunci = input_teks_wajib("Masukkan judul / kata kunci game: ")
 
@@ -144,10 +150,10 @@ def cari_game_judul() -> None:
         pattern = f"%{kata_kunci}%"
         cursor.execute(
             """
-            SELECT g.id, g.judul, g.genre, g.platform_id, g.tahun_rilis, g.status,
-                   p.nama AS nama_platform
+            SELECT g.id_game, g.judul, g.genre, g.id_platform, g.tahun_rilis,
+                   g.status, g.rating, p.nama_platform
             FROM game g
-            LEFT JOIN platform p ON g.platform_id = p.id
+            LEFT JOIN platform p ON g.id_platform = p.id_platform
             WHERE g.judul LIKE ?
             ORDER BY g.judul ASC
             """,
@@ -164,27 +170,32 @@ def tambah_game() -> None:
     console.print(Panel.fit("[bold green]Tambah Game Baru[/bold green]"))
     judul = input_teks_wajib("Judul Game: ")
     genre = input_teks_wajib("Genre (misal: RPG, Action, FPS): ")
-    platform_id = _pilih_platform_id()
+    id_platform = _pilih_platform_id()
     tahun_rilis = input_angka_valid(
-        "Tahun Rilis (contoh: 2024, Enter untuk lewati): ",
+        "Tahun Rilis (1970-2100): ",
         min_val=1970,
-        max_val=2030,
-        opsional=True,
+        max_val=2100,
+        opsional=False,
     )
     status = _pilih_status()
+    rating = input_rating_valid("Rating (1.0-10.0, Enter untuk lewati): ", opsional=True)
 
     conn = get_connection()
     cursor = conn.cursor()
     try:
         cursor.execute(
             """
-            INSERT INTO game (judul, genre, platform_id, tahun_rilis, status)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO game (judul, id_platform, genre, tahun_rilis, status, rating)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (judul, genre, platform_id, tahun_rilis, status),
+            (judul, id_platform, genre, tahun_rilis, status, rating),
         )
         conn.commit()
         console.print(f"[bold green]Berhasil menambahkan game '{judul}'![/bold green]")
+    except sqlite3.IntegrityError:
+        console.print(
+            "[bold red]Gagal: Judul game sudah ada atau data tidak sesuai aturan database.[/bold red]"
+        )
     finally:
         conn.close()
 
@@ -194,42 +205,51 @@ def edit_game() -> None:
     console.print(Panel.fit("[bold yellow]Edit Data Game[/bold yellow]"))
     tampilkan_game()
 
-    game_id = input_angka_valid("\nMasukkan ID Game yang ingin diubah: ", min_val=1)
+    id_game = input_angka_valid("\nMasukkan ID Game yang ingin diubah: ", min_val=1)
     conn = get_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("SELECT * FROM game WHERE id = ?", (game_id,))
+        cursor.execute("SELECT * FROM game WHERE id_game = ?", (id_game,))
         game_lama = fetch_one_dict(cursor)
 
         if game_lama is None:
-            console.print(f"[bold red]Game dengan ID {game_id} tidak ditemukan.[/bold red]")
+            console.print(f"[bold red]Game dengan ID {id_game} tidak ditemukan.[/bold red]")
             return
 
         console.print("[dim]Tekan Enter jika tidak ingin mengubah kolom tertentu.[/dim]")
         judul_baru = input(f"Judul Game [{game_lama['judul']}]: ").strip() or game_lama["judul"]
         genre_baru = input(f"Genre [{game_lama['genre']}]: ").strip() or game_lama["genre"]
-        platform_baru = _pilih_platform_id(default_id=game_lama["platform_id"])
+        platform_baru = _pilih_platform_id(default_id=game_lama["id_platform"])
 
-        tahun_lama = game_lama.get("tahun_rilis")
+        tahun_lama = game_lama["tahun_rilis"]
         tahun_input = input_angka_valid(
-            f"Tahun Rilis [{tahun_lama or '-'}] (Enter untuk tetap): ",
+            f"Tahun Rilis [{tahun_lama}] (Enter untuk tetap): ",
             min_val=1970,
-            max_val=2030,
+            max_val=2100,
             opsional=True,
         )
         tahun_baru = tahun_input if tahun_input is not None else tahun_lama
         status_baru = _pilih_status(default_status=game_lama["status"])
 
+        rating_lama = game_lama.get("rating")
+        rating_input = input_rating_valid(
+            f"Rating [{rating_lama if rating_lama is not None else '-'}] (Enter untuk tetap): ",
+            opsional=True,
+        )
+        rating_baru = rating_input if rating_input is not None else rating_lama
+
         cursor.execute(
             """
             UPDATE game
-            SET judul = ?, genre = ?, platform_id = ?, tahun_rilis = ?, status = ?
-            WHERE id = ?
+            SET judul = ?, id_platform = ?, genre = ?, tahun_rilis = ?, status = ?, rating = ?
+            WHERE id_game = ?
             """,
-            (judul_baru, genre_baru, platform_baru, tahun_baru, status_baru, game_id),
+            (judul_baru, platform_baru, genre_baru, tahun_baru, status_baru, rating_baru, id_game),
         )
         conn.commit()
-        console.print(f"[bold green]Data game ID {game_id} berhasil diperbarui![/bold green]")
+        console.print(f"[bold green]Data game ID {id_game} berhasil diperbarui![/bold green]")
+    except sqlite3.IntegrityError:
+        console.print("[bold red]Gagal: Judul game sudah dipakai atau data tidak valid.[/bold red]")
     finally:
         conn.close()
 
@@ -239,21 +259,21 @@ def hapus_game() -> None:
     console.print(Panel.fit("[bold red]Hapus Game[/bold red]"))
     tampilkan_game()
 
-    game_id = input_angka_valid("\nMasukkan ID Game yang ingin dihapus: ", min_val=1)
+    id_game = input_angka_valid("\nMasukkan ID Game yang ingin dihapus: ", min_val=1)
     conn = get_connection()
     cursor = conn.cursor()
     try:
-        cursor.execute("SELECT id, judul FROM game WHERE id = ?", (game_id,))
+        cursor.execute("SELECT id_game, judul FROM game WHERE id_game = ?", (id_game,))
         game = fetch_one_dict(cursor)
 
         if game is None:
-            console.print(f"[bold red]Game dengan ID {game_id} tidak ditemukan.[/bold red]")
+            console.print(f"[bold red]Game dengan ID {id_game} tidak ditemukan.[/bold red]")
             return
 
         konfirmasi = input(f"Yakin ingin menghapus '{game['judul']}'? (y/n): ").strip().lower()
 
         if konfirmasi == "y":
-            cursor.execute("DELETE FROM game WHERE id = ?", (game_id,))
+            cursor.execute("DELETE FROM game WHERE id_game = ?", (id_game,))
             conn.commit()
             console.print(f"[bold green]Game '{game['judul']}' berhasil dihapus.[/bold green]")
         elif konfirmasi == "n":
@@ -265,7 +285,7 @@ def hapus_game() -> None:
 
 
 def menu_game() -> None:
-    """[Fungsi Wajib 3] Menu utama pengelolaan data game."""
+    """Menu utama pengelolaan data game."""
     while True:
         console.print(
             Panel(
@@ -298,4 +318,4 @@ def menu_game() -> None:
 
 
 if __name__ == "__main__":
-    menu_game()
+    menu_game()                                                                                 
