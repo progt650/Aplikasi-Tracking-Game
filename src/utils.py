@@ -2,11 +2,12 @@ from rich.console import Console
 
 console = Console()
 
-# Dictionary warna status sesuai CHECK constraint di sql/01_schema.sql
+# Dictionary untuk mengatur warna teks status pada tabel Rich
 WARNA_STATUS = {
-    "Backlog": "dim white",
-    "Playing": "bold yellow",
-    "Completed": "bold green",
+    "Belum Dimainkan": "dim white",
+    "Sedang Dimainkan": "bold yellow",
+    "Selesai": "bold green",
+    "Wishlist": "bold cyan",
     "Dropped": "bold red",
 }
 
@@ -50,24 +51,6 @@ def input_angka_valid(
             console.print(f"[bold red]Angka maksimal adalah {max_val}.[/bold red]")
         else:
             return angka
-
-
-def input_rating_valid(pesan: str, opsional: bool = True) -> float | None:
-    """Memvalidasi input rating desimal 1.0 - 10.0."""
-    while True:
-        teks = input(pesan).strip()
-        if opsional and teks == "":
-            return None
-        try:
-            nilai = float(teks)
-        except ValueError:
-            console.print("[bold red]Rating harus berupa angka (contoh: 8.5)![/bold red]")
-            continue
-
-        if nilai < 1.0 or nilai > 10.0:
-            console.print("[bold red]Rating harus antara 1.0 sampai 10.0.[/bold red]")
-        else:
-            return nilai
 
 
 def fetch_all_dict(cursor) -> list[dict]:
